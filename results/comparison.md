@@ -14,16 +14,8 @@ Splits beating drop columns (of 18): PCA-30 18, PCA-8 18, PLS-8 18. PLS-8 beats 
 
 Embedding-only linear probe (mean over 6 splits, lower is better):
 
-| Dataset | Raw 384 per column | PCA-30 | PCA-8 | PLS-8 |
-|---|---:|---:|---:|---:|
-| product_sentiment | 1.2647 | 0.7573 | 0.8397 | 0.7496 |
-| book_price | 0.3342 | 0.2582 | 0.2855 | 0.2538 |
-| cbis_ddsm | 1.9851 | 0.8735 | 0.9722 | 0.8767 |
-
-Share of linear target signal across PCA directions (training rows, mean over 6 splits):
-
-| Dataset | PCA 1-8 | PCA 9-30 | PCA 31+ |
+| Dataset | PCA-30 | PCA-8 | PLS-8 |
 |---|---:|---:|---:|
-| product_sentiment | 22.8% | 24.6% | 52.7% |
-| book_price | 25.8% | 16.6% | 57.6% |
-| cbis_ddsm | 27.8% | 12.8% | 59.3% |
+| product_sentiment | 0.7573 | 0.8397 | 0.7496 |
+| book_price | 0.2582 | 0.2855 | 0.2538 |
+| cbis_ddsm | 0.8735 | 0.9722 | 0.8767 |

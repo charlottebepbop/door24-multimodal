@@ -170,16 +170,10 @@ def main():
               f"PLS-8 beats PCA-8 on {wins8} of 18 paired splits."]
     piv = dg[dg.kind == "probe"].groupby(["dataset", "variant"]).value.mean().unstack()
     lines += ["", "Embedding-only linear probe (mean over 6 splits, lower is better):", "",
-              "| Dataset | Raw 384 per column | PCA-30 | PCA-8 | PLS-8 |", "|---|---:|---:|---:|---:|"]
+              "| Dataset | PCA-30 | PCA-8 | PLS-8 |", "|---|---:|---:|---:|"]
     for n in data.DATASETS:
         p = piv.loc[n]
-        lines.append(f"| {n} | {p.raw_384_per_column:.4f} | {p.pca30_per_column:.4f} | {p.pca8_per_column:.4f} | {p.pls8_per_column:.4f} |")
-    sh = dg[dg.kind == "signal_share"].groupby(["dataset", "variant"]).value.mean().unstack()
-    lines += ["", "Share of linear target signal across PCA directions (training rows, mean over 6 splits):", "",
-              "| Dataset | PCA 1-8 | PCA 9-30 | PCA 31+ |", "|---|---:|---:|---:|"]
-    for n in data.DATASETS:
-        s = sh.loc[n]
-        lines.append(f"| {n} | {s.pca_1_to_8:.1%} | {s.pca_9_to_30:.1%} | {s.pca_31_plus:.1%} |")
+        lines.append(f"| {n} | {p.pca30_per_column:.4f} | {p.pca8_per_column:.4f} | {p.pls8_per_column:.4f} |")
     md = "\n".join(lines) + "\n"
     open(os.path.join(RES, "comparison.md"), "w").write(md)
     print(md)

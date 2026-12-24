@@ -1,8 +1,8 @@
 # Door 24: Multimodal TabPFN, compressing text and image columns
 
-**About 85% of the gain with 73% fewer embedding features.** Across three multimodal datasets, PLS-8 beats PCA-8 at the same eight-component budget on 14 of 18 splits. PCA-30 remains the best choice when the feature budget allows. Adding the text or image columns helps on all three datasets. I ran hosted TabPFN-4 on three MulTaBench datasets with one fixed recipe and four setups: drop the rich columns, add 30 PCA components per rich column, add 8 PCA components per rich column, or add 8 PLS components per rich column.
+**Adding the text or image columns helps on all three datasets. Plain PCA with 30 components per column is the best of the four setups tested. At the same feature count, the supervised PLS-8 compression beats PCA-8.** I ran hosted TabPFN-4 on three MulTaBench datasets with one fixed recipe and four setups: drop the rich columns, add 30 PCA components per rich column, add 8 PCA components per rich column, or add 8 PLS components per rich column.
 
-PLS-8 keeps 84.7% of the PCA-30 improvement on Product Sentiment, 86.7% on Book Price and 85.1% on CBIS-DDSM, measured as the share of the error reduction from dropping the columns to PCA-30. It uses 8 embedding components per rich column instead of 30, which is 73.3% fewer.
+PLS-8 keeps 84.7% of the PCA-30 improvement on Product Sentiment, 86.8% on Book Price and 85.1% on CBIS-DDSM, measured as the share of the error reduction from dropping the columns to PCA-30. PCA-8 keeps 68.7%, 83.3% and 72.6% on the same measure. PLS-8 uses 8 embedding components per rich column instead of 30, which is 73.3% fewer.
 
 - Door: [Door 24, Multimodal TabPFN](https://platform.priorlabs.ai/advent/day/24)
 - Benchmark: [MulTaBench](https://github.com/alanarazi7/MulTaBench) (package `multabench` 0.2.4), cached frozen embeddings
@@ -49,7 +49,7 @@ Mean +/- SD over 6 splits. All values are recomputed from the saved predictions 
 | Book Price | RMSE | 0.2913 +/- 0.0062 | **0.2046** +/- 0.0075 | 0.2191 +/- 0.0066 | 0.2161 +/- 0.0048 |
 | CBIS-DDSM | log loss | 1.0487 +/- 0.0099 | **0.6863** +/- 0.0192 | 0.7856 +/- 0.0358 | 0.7403 +/- 0.0229 |
 
-The bold value is the best setup on that dataset.
+The bold value is the best of the four setups tested on that dataset.
 
 | Dataset | Features, drop / PCA-30 / PCA-8 / PLS-8 | PCA-30 vs drop | PLS-8 vs drop | PLS-8 vs PCA-8 | PLS-8 beats PCA-8 |
 |---|---|---:|---:|---:|---:|
@@ -63,41 +63,47 @@ PCA-8 vs drop: -14.9% on Product Sentiment, -24.8% on Book Price, -25.1% on CBIS
 
 Per-split scores are in `results/fold_scores.csv`.
 
+## Published MulTaBench results
+The MulTaBench authors also published target-aware reductions of the frozen embeddings. One of them is LightTAR, described in [arXiv 2611.17600](https://arxiv.org/abs/2611.17600), and it ships in `multabench` 0.2.4. The table shows the published TabPFN-4 results from `multabench.load_published_results()` for the same three datasets and the same 6 splits. Frozen-S uses the same small frozen encoders as this entry.
+
+| Dataset | Metric | Our PCA-30 | Published TabPFN-4 Frozen-S | Published TabPFN-4 LightTAR |
+|---|---|---:|---:|---:|
+| Product Sentiment | log loss | 0.3581 | 0.3576 | 0.3472 |
+| Book Price | RMSE | 0.2046 | 0.2050 | 0.2015 |
+| CBIS-DDSM | log loss | 0.6863 | 0.6832 | 0.6402 |
+
+Our PCA-30 matches the published Frozen-S means within 0.5%. Published TabPFN-4 LightTAR has a lower error than our PCA-30 on 17 of 18 splits. The one exception is Book Price fold 0. So PCA-30 is the best of the four setups tested here, and the published LightTAR results are lower on most splits.
+
 ## Ablation: supervision at the same feature count
 PLS-8 and PCA-30 differ in two ways: PLS uses the training target, and PLS keeps fewer components. PCA-8 holds the feature count fixed, so PLS-8 against PCA-8 tests supervised versus unsupervised compression at equal dimensionality. The two methods also differ in their optimization objectives.
 
 - **At equal feature count, supervision helps.** PLS-8 has a lower mean error than PCA-8 on all three datasets: -4.1% on Product Sentiment, -1.4% on Book Price, -5.8% on CBIS-DDSM. It wins 14 of 18 paired splits.
 - **The margin is modest.** The paired PLS-8 minus PCA-8 difference is -0.0160 +/- 0.0084 (SD) on Product Sentiment, -0.0030 +/- 0.0044 on Book Price, and -0.0453 +/- 0.0366 on CBIS-DDSM.
-- **In our experiments, feature count matters more.** PCA-8 is worse than PCA-30 by 8.7% on Product Sentiment, 7.1% on Book Price and 14.5% on CBIS-DDSM. Keeping 30 unsupervised components beats keeping 8 supervised ones on every dataset. Without PLS-30, this does not fully separate the compression method from the number of components.
+- **In these runs, the gap from 8 to 30 components is larger than the PLS-8 gain over PCA-8.** PCA-8 is worse than PCA-30 by 8.7% on Product Sentiment, 7.1% on Book Price and 14.5% on CBIS-DDSM. Keeping 30 unsupervised components beats keeping 8 supervised ones on every dataset. Without PLS-30, this does not fully separate the compression method from the number of components.
 
 ## Why PLS-8 trails PCA-30
-Two offline checks on the embeddings alone, no TabPFN credits (`results/diagnostics.csv`).
+One offline check on the embeddings alone, no TabPFN credits (`results/diagnostics.csv`).
 
-**1. A linear probe likes PLS-8. TabPFN prefers more components.** Probe trained on the embedding features only, mean over 6 splits, lower is better:
+**A linear probe likes PLS-8. TabPFN prefers more components.** Probe trained on the embedding features only, mean over 6 splits, lower is better:
 
-| Dataset | Raw 384 per column | PCA-30 | PCA-8 | PLS-8 |
-|---|---:|---:|---:|---:|
-| Product Sentiment | 1.2647 | 0.7573 | 0.8397 | 0.7496 |
-| Book Price | 0.3342 | 0.2582 | 0.2855 | 0.2538 |
-| CBIS-DDSM | 1.9851 | 0.8735 | 0.9722 | 0.8767 |
+| Dataset | PCA-30 | PCA-8 | PLS-8 |
+|---|---:|---:|---:|
+| Product Sentiment | 0.7573 | 0.8397 | 0.7496 |
+| Book Price | 0.2582 | 0.2855 | 0.2538 |
+| CBIS-DDSM | 0.8735 | 0.9722 | 0.8767 |
 
 For a linear model, PLS-8 is slightly better than PCA-30 on Product Sentiment and Book Price, and slightly worse on CBIS-DDSM. PLS-8 beats PCA-8 on the probe for all three datasets, which matches the TabPFN-4 ablation. TabPFN-4 still ranks PCA-30 first on every dataset, so the extra components carry useful signal for it.
 
-**2. Target signal is spread across the PCA spectrum.** Share of linear target signal by PCA direction, measured on training rows. For regression, the signal of a PCA direction is its squared correlation with the target. For classification, it is the share of that direction's variance explained by the class. The shares add these values over the directions in each band and over the rich columns, then divide by the total.
-
-| Dataset | PCA 1-8 | PCA 9-30 | PCA 31+ |
-|---|---:|---:|---:|
-| Product Sentiment | 22.8% | 24.6% | 52.7% |
-| Book Price | 25.8% | 16.6% | 57.6% |
-| CBIS-DDSM | 27.8% | 12.8% | 59.3% |
-
-The leading PCA directions hold only about a quarter of the signal. Much of it sits past component 30. PCA-30 and PCA-8 drop those directions. PLS is not limited to the leading PCA directions: on average, 13.6% of the PLS-8 variance on Product Sentiment, 18.9% on Book Price and 12.0% on CBIS-DDSM lies outside the first 30 principal components.
+An earlier version of this section also split the linear target signal across the PCA directions. That split is left out here. With shuffled labels, most of the measured signal still falls past component 30, so the split mostly reflects a noise floor. On Book Price the split also changes when near-zero-variance components are dropped.
 
 ## Limitations
 - **Ablation result.** The first comparison, PLS-8 against PCA-30, mixed supervision with feature count. The PCA-8 ablation separates them: at equal feature count PLS-8 is better on all three dataset means and on 14 of 18 splits, and the PCA-30 lead over PLS-8 comes from keeping more components. With 6 splits per dataset, the per-dataset margins are small, especially on Book Price. The splits are repeated cross-validation splits, so the 18 paired splits are not independent trials.
 - **Three datasets.** One image dataset. Results on the full benchmark could differ.
 - **Per-column reduction.** Book Price has 5 text columns, so PLS-8 and PCA-8 give it 40 components. A joint reduction over all columns was not tested.
 - **Fixed counts.** 30 and 8 were chosen in advance. No tuning. A supervised reduction with 30 components was not tested.
+- **PLS is fitted on the rows TabPFN uses as context.** PLS learns its directions from the training rows of each split. TabPFN-4 later sees those same rows as its context, so the PLS features of the context rows can line up with the target more closely than the PLS features of test rows. The test rows are never used to fit PLS.
+- **Repeated entities across splits.** The benchmark splits rows at random. On CBIS-DDSM, images of the same patient can land in both the training and the test rows of a split. On Book Price, the same book can appear in both. Gains measured on new patients or new books could be smaller than the gains reported here.
+- **Published results.** The published TabPFN-4 LightTAR results have a lower error than our PCA-30 on 17 of 18 splits. This entry compares four setups of its own and does not rerun LightTAR.
 
 ## Reproduce
 Tested with Python 3.12.16. Loading MulTaBench data and cached embeddings needs internet access on the first run.
@@ -106,7 +112,7 @@ Tested with Python 3.12.16. Loading MulTaBench data and cached embeddings needs 
 uv venv --python 3.12 .venv
 uv pip install -r requirements.txt
 
-# Check every quoted number from the saved predictions (offline, no credits)
+# Check every quoted number from the saved predictions (offline, no credits, no downloads)
 .venv/bin/python scripts/verify_numbers.py
 
 # Rebuild tables, diagnostics and chart (offline, no credits)
@@ -117,7 +123,11 @@ TABPFN_TOKEN=... .venv/bin/python -u run_experiments.py
 ```
 Completed runs are cached in `results/preds/`, so a rerun only calls the API for missing runs.
 
-**Credits.** 72 hosted TabPFN-4 calls, 864,000 credits in total.
+**Credits.** `get_api_usage()` reads, out of 20,000,000:
+- First run (54 calls): 18,935,661 used before (1,064,339 left), 19,583,661 after (416,339 left). 648,000 credits.
+- PCA-8 ablation (18 calls): 19,583,661 used before (416,339 left), 19,799,661 after (200,339 left). 216,000 credits.
+
+Each call used 12,000 credits.
 
 ## Files
 - `data.py`: loads splits, cached embeddings and column types
