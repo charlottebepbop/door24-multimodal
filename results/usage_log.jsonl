@@ -1,0 +1,7 @@
+{"event": "start", "used": 18935661, "remaining": 1064339, "at": "2026-12-24T09:20:40+0100"}
+{"event": "start", "used": 18935661, "remaining": 1064339, "at": "2026-12-24T09:20:45+0100"}
+{"event": "end", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:24:46+0100", "runs_done": 54}
+{"event": "start", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:41:42+0100"}
+{"event": "start", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:43:46+0100"}
+{"event": "start", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:43:51+0100"}
+{"event": "end", "used": 19799661, "remaining": 200339, "at": "2026-12-24T09:45:31+0100", "runs_done": 18}

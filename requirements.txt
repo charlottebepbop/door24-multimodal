@@ -1,0 +1,6 @@
+multabench==0.2.4
+tabpfn-client==0.11.6
+scikit-learn==1.9.0
+pandas==2.3.3
+numpy==2.5.5
+matplotlib==3.11.2
