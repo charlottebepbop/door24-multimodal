@@ -135,3 +135,6 @@ Each call used 12,000 credits.
 - `analyze.py`: tables, diagnostics, chart
 - `scripts/verify_numbers.py`: offline number check
 - `results/`: `runs.jsonl`, `preds/`, `comparison.csv`, `comparison.md`, `fold_scores.csv`, `diagnostics.csv`, `comparison.png`, `usage_log.jsonl`
+
+## License
+MIT. See `LICENSE`.
