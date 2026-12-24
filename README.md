@@ -94,7 +94,6 @@ One offline check on the embeddings alone, no TabPFN credits (`results/diagnosti
 
 For a linear model, PLS-8 is slightly better than PCA-30 on Product Sentiment and Book Price, and slightly worse on CBIS-DDSM. PLS-8 beats PCA-8 on the probe for all three datasets, which matches the TabPFN-4 ablation. TabPFN-4 still ranks PCA-30 first on every dataset, so the extra components carry useful signal for it.
 
-An earlier version of this section also split the linear target signal across the PCA directions. That split is left out here. With shuffled labels, most of the measured signal still falls past component 30, so the split mostly reflects a noise floor. On Book Price the split also changes when near-zero-variance components are dropped.
 
 ## Limitations
 - **Ablation result.** The first comparison, PLS-8 against PCA-30, mixed supervision with feature count. The PCA-8 ablation separates them: at equal feature count PLS-8 is better on all three dataset means and on 14 of 18 splits, and the PCA-30 lead over PLS-8 comes from keeping more components. With 6 splits per dataset, the per-dataset margins are small, especially on Book Price. The splits are repeated cross-validation splits, so the 18 paired splits are not independent trials.
