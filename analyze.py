@@ -120,18 +120,20 @@ def diagnostics() -> pd.DataFrame:
 
 def plot(fs: pd.DataFrame, path: str):
     names = list(data.DATASETS)
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.0))
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.6))
     colors = {"baseline": "#9ca3af", "pca30": "#2563eb", "pca8": "#93c5fd", "pls8": "#f59e0b"}
+    display = {"product_sentiment": "Product Sentiment", "book_price": "Book Price", "cbis_ddsm": "CBIS-DDSM"}
     for ax, n in zip(axes, names):
         g = fs[fs.dataset == n]
         for i, s in enumerate(ORDER):
             v = g[g.setup == s].sort_values("fold").error.to_numpy()
             ax.bar(i, v.mean(), color=colors[s], width=0.65)
-            ax.scatter(np.full(len(v), i) + np.linspace(-0.15, 0.15, len(v)), v, color="black", s=12, zorder=3)
-        ax.set_xticks(range(len(ORDER)), [LABEL[s].replace(" per column", "") for s in ORDER], fontsize=9)
-        ax.set_title(f"{n}\n{METRIC_LABEL[g.metric.iloc[0]]} (lower is better)", fontsize=10)
+            ax.scatter(np.full(len(v), i) + np.linspace(-0.15, 0.15, len(v)), v, color="black", s=18, zorder=3)
+        ax.set_xticks(range(len(ORDER)), [LABEL[s].replace(" per column", "") for s in ORDER], fontsize=13)
+        ax.tick_params(axis="y", labelsize=12)
+        ax.set_title(f"{display[n]}\n{METRIC_LABEL[g.metric.iloc[0]]} (lower is better)", fontsize=14)
         ax.set_ylim(0, g.error.max() * 1.15)
-    fig.suptitle("Hosted TabPFN-4, mean of 6 MulTaBench splits, dots are single splits", fontsize=11)
+    fig.suptitle("Hosted TabPFN-4, mean of 6 MulTaBench splits, dots are single splits", fontsize=15)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
 
