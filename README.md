@@ -5,6 +5,7 @@
 PLS-8 keeps 84.7% of the PCA-30 improvement on Product Sentiment, 86.8% on Book Price and 85.1% on CBIS-DDSM, measured as the share of the error reduction from dropping the columns to PCA-30. PCA-8 keeps 68.7%, 83.3% and 72.6% on the same measure. PLS-8 uses 8 embedding components per rich column instead of 30, which is 73.3% fewer.
 
 - Door: [Door 24, Multimodal TabPFN](https://platform.priorlabs.ai/advent/day/24)
+- Demo video (2:49): [YouTube](https://youtu.be/NdJlzmUOG7Y)
 - Benchmark: [MulTaBench](https://github.com/alanarazi7/MulTaBench) (package `multabench` 0.2.4), cached frozen embeddings
 
 **Headline results** (mean over the 6 MulTaBench splits, lower is better):
