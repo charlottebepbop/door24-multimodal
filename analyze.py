@@ -19,8 +19,9 @@ import data, features
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "results")
-ORDER = ["baseline", "pca30", "pca8", "pls8"]
-LABEL = {"baseline": "Drop columns", "pca30": "PCA-30 per column", "pca8": "PCA-8 per column", "pls8": "PLS-8 per column"}
+ORDER = ["baseline", "pca30", "pca8", "pls8", "pca30+oof"]
+LABEL = {"baseline": "Drop columns", "pca30": "PCA-30 per column", "pca8": "PCA-8 per column", "pls8": "PLS-8 per column",
+         "pca30+oof": "PCA-30 + OOF per column"}
 METRIC_LABEL = {"log_loss": "log loss", "root_mean_squared_error": "RMSE"}
 
 
@@ -57,6 +58,12 @@ def comparison(fs: pd.DataFrame):
         row["pls8_minus_pca8_sd"] = (piv.pls8 - piv.pca8).std(ddof=1)
         row["pls8_beats_pca8_folds"] = int((piv.pls8 < piv.pca8).sum())
         row["pca8_minus_pca30"] = (piv.pca8 - piv.pca30).mean()
+        oof = piv["pca30+oof"]
+        row["pca30+oof_minus_baseline"] = (oof - piv.baseline).mean()
+        row["pca30+oof_beats_baseline_folds"] = int((oof < piv.baseline).sum())
+        row["pca30+oof_minus_pca30"] = (oof - piv.pca30).mean()
+        row["pca30+oof_minus_pca30_sd"] = (oof - piv.pca30).std(ddof=1)
+        row["pca30+oof_beats_pca30_folds"] = int((oof < piv.pca30).sum())
         out.append(row)
     return pd.DataFrame(out)
 
@@ -120,8 +127,8 @@ def diagnostics() -> pd.DataFrame:
 
 def plot(fs: pd.DataFrame, path: str):
     names = list(data.DATASETS)
-    fig, axes = plt.subplots(1, 3, figsize=(14, 4.6))
-    colors = {"baseline": "#9ca3af", "pca30": "#2563eb", "pca8": "#93c5fd", "pls8": "#f59e0b"}
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+    colors = {"baseline": "#9ca3af", "pca30": "#2563eb", "pca8": "#93c5fd", "pls8": "#f59e0b", "pca30+oof": "#16a34a"}
     display = {"product_sentiment": "Product Sentiment", "book_price": "Book Price", "cbis_ddsm": "CBIS-DDSM"}
     for ax, n in zip(axes, names):
         g = fs[fs.dataset == n]
@@ -129,13 +136,35 @@ def plot(fs: pd.DataFrame, path: str):
             v = g[g.setup == s].sort_values("fold").error.to_numpy()
             ax.bar(i, v.mean(), color=colors[s], width=0.65)
             ax.scatter(np.full(len(v), i) + np.linspace(-0.15, 0.15, len(v)), v, color="black", s=18, zorder=3)
-        ax.set_xticks(range(len(ORDER)), [LABEL[s].replace(" per column", "") for s in ORDER], fontsize=13)
+        ticks = [LABEL[s].replace(" per column", "").replace(" ", chr(10), 1) for s in ORDER]
+        ax.set_xticks(range(len(ORDER)), ticks, fontsize=12)
         ax.tick_params(axis="y", labelsize=12)
         ax.set_title(f"{display[n]}\n{METRIC_LABEL[g.metric.iloc[0]]} (lower is better)", fontsize=14)
         ax.set_ylim(0, g.error.max() * 1.15)
     fig.suptitle("Hosted TabPFN-4, mean of 6 MulTaBench splits, dots are single splits", fontsize=15)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
+
+
+def published(fs: pd.DataFrame) -> pd.DataFrame:
+    """Compare PCA-30 and PCA-30 + OOF with the published TabPFN-4 Frozen-S and LightTAR results."""
+    import multabench as mb
+    pub = mb.load_published_results()
+    pub.columns = [str(c) for c in pub.columns]
+    out = []
+    for n, spec in data.DATASETS.items():
+        g = fs[fs.dataset == n].pivot(index="fold", columns="setup", values="error")
+        row = dict(dataset=n, pca30=g.pca30.mean())
+        row["pca30+oof"] = g["pca30+oof"].mean()
+        for e, key in [("TabPFN-4 (Frozen-S)", "frozen_s"), ("TabPFN-4 (LightTAR)", "lighttar")]:
+            t = pub[(pub.entry == e) & (pub.dataset == spec["id"])].sort_values("fold")
+            vals = pd.Series(t.test_error.to_numpy(), index=t.fold.astype(int))
+            row[key] = vals.mean()
+            if key == "lighttar":
+                row["oof_beats_lighttar_folds"] = int((g["pca30+oof"] < vals).sum())
+                row["pca30_beats_lighttar_folds"] = int((g.pca30 < vals).sum())
+        out.append(row)
+    return pd.DataFrame(out)
 
 
 def main():
@@ -147,8 +176,8 @@ def main():
     dg.to_csv(os.path.join(RES, "diagnostics.csv"), index=False)
     plot(fs, os.path.join(RES, "comparison.png"))
 
-    lines = ["| Dataset | Metric | Drop columns | PCA-30 per column | PCA-8 per column | PLS-8 per column |",
-             "|---|---|---:|---:|---:|---:|"]
+    lines = ["| Dataset | Metric | Drop columns | PCA-30 per column | PCA-8 per column | PLS-8 per column | PCA-30 + OOF per column |",
+             "|---|---|---:|---:|---:|---:|---:|"]
     for _, r in comp.iterrows():
         lines.append(f"| {r.dataset} | {r.metric} | " + " | ".join(
             f"{r[s]:.4f} +/- {r[s + '_sd']:.4f}" for s in ORDER) + " |")
@@ -159,15 +188,31 @@ def main():
         lines.append(f"| {r.dataset} | {r.baseline_features} / {r.pca30_features} / {r.pca8_features} / {r.pls8_features} | "
                      f"{pct(r.pca30, r.baseline)} | {pct(r.pca8, r.baseline)} | {pct(r.pls8, r.baseline)} | "
                      f"{pct(r.pls8, r.pca30)} | {pct(r.pls8, r.pca8)} | {r.pls8_beats_pca8_folds}/6 |")
-    tot = {s: 0 for s in ["pca30", "pca8", "pls8"]}
+    lines += ["", "| Dataset | Features: PCA-30 / PCA-30 + OOF | PCA-30 + OOF vs drop | PCA-30 + OOF vs PCA-30 | Paired difference +/- SD | PCA-30 + OOF beats PCA-30 (splits) |",
+              "|---|---|---:|---:|---:|---:|"]
+    for _, r in comp.iterrows():
+        lines.append(f"| {r.dataset} | {r.pca30_features} / {r['pca30+oof_features']} | {pct(r['pca30+oof'], r.baseline)} | "
+                     f"{pct(r['pca30+oof'], r.pca30)} | {r['pca30+oof_minus_pca30']:+.4f} +/- {r['pca30+oof_minus_pca30_sd']:.4f} | "
+                     f"{r['pca30+oof_beats_pca30_folds']}/6 |")
+    pub = published(fs)
+    lines += ["", "Published TabPFN-4 results from multabench.load_published_results(), same datasets and splits:", "",
+              "| Dataset | PCA-30 | PCA-30 + OOF | Published Frozen-S | Published LightTAR | PCA-30 + OOF lower than LightTAR (splits) |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for _, r in pub.iterrows():
+        lines.append(f"| {r.dataset} | {r.pca30:.4f} | {r['pca30+oof']:.4f} | {r.frozen_s:.4f} | {r.lighttar:.4f} | {r.oof_beats_lighttar_folds}/6 |")
+    tot = {s: 0 for s in ["pca30", "pca8", "pls8", "pca30+oof"]}
     wins8 = 0
     for n in data.DATASETS:
         g = fs[fs.dataset == n].pivot(index="fold", columns="setup", values="error")
         for s in tot:
             tot[s] += int((g[s] < g.baseline).sum())
         wins8 += int((g.pls8 < g.pca8).sum())
-    lines += ["", f"Splits beating drop columns (of 18): PCA-30 {tot['pca30']}, PCA-8 {tot['pca8']}, PLS-8 {tot['pls8']}. "
-              f"PLS-8 beats PCA-8 on {wins8} of 18 paired splits."]
+    wins_oof = sum(int(r) for r in comp["pca30+oof_beats_pca30_folds"])
+    lt_oof = int(pub.oof_beats_lighttar_folds.sum())
+    lines += ["", f"Splits beating drop columns (of 18): PCA-30 {tot['pca30']}, PCA-8 {tot['pca8']}, PLS-8 {tot['pls8']}, "
+              f"PCA-30 + OOF {tot['pca30+oof']}. "
+              f"PLS-8 beats PCA-8 on {wins8} of 18 paired splits. PCA-30 + OOF beats PCA-30 on {wins_oof} of 18 paired splits. "
+              f"PCA-30 + OOF is lower than published TabPFN-4 LightTAR on {lt_oof} of 18 splits."]
     piv = dg[dg.kind == "probe"].groupby(["dataset", "variant"]).value.mean().unstack()
     lines += ["", "Embedding-only linear probe (mean over 6 splits, lower is better):", "",
               "| Dataset | PCA-30 | PCA-8 | PLS-8 |", "|---|---:|---:|---:|"]

@@ -5,3 +5,6 @@
 {"event": "start", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:43:46+0100"}
 {"event": "start", "used": 19583661, "remaining": 416339, "at": "2026-12-24T09:43:51+0100"}
 {"event": "end", "used": 19799661, "remaining": 200339, "at": "2026-12-24T09:45:31+0100", "runs_done": 18}
+{"event": "start", "used": 66225, "remaining": 19933775, "at": "2027-01-02T10:51:12+0100"}
+{"event": "start", "used": 66225, "remaining": 19933775, "at": "2027-01-02T10:51:29+0100"}
+{"event": "end", "used": 282225, "remaining": 19717775, "at": "2027-01-02T10:54:38+0100", "runs_done": 18}

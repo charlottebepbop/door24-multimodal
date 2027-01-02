@@ -17,7 +17,8 @@ from sklearn.metrics import log_loss
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(HERE, "results")
 README = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "README.md")
-SETUPS = ["baseline", "pca30", "pca8", "pls8"]
+SETUPS = ["baseline", "pca30", "pca8", "pls8", "pca30+oof"]
+OOF = "pca30+oof"
 NAMES = {"product_sentiment": "Product Sentiment", "book_price": "Book Price", "cbis_ddsm": "CBIS-DDSM"}
 METRIC = {"product_sentiment": "log loss", "book_price": "RMSE", "cbis_ddsm": "log loss"}
 ORDER = ["product_sentiment", "book_price", "cbis_ddsm"]
@@ -35,8 +36,8 @@ def error(task: str, yte: np.ndarray, pred: np.ndarray) -> float:
 
 
 runs = pd.read_json(os.path.join(RES, "runs.jsonl"), lines=True)
-if len(runs) != 72 or runs.duplicated(["dataset", "fold", "setup"]).any():
-    problems.append(f"runs.jsonl should hold 72 unique runs, found {len(runs)}")
+if len(runs) != 90 or runs.duplicated(["dataset", "fold", "setup"]).any():
+    problems.append(f"runs.jsonl should hold 90 unique runs, found {len(runs)}")
 
 rows = []
 worst = 0.0
@@ -132,11 +133,17 @@ for n in ORDER:
     check_line(
         f"headline {n}",
         f"- {NAMES[n]}, {METRIC[n]}: ",
-        r": " + num + r" dropped, \*\*" + num + r" with PCA-30\*\*, " + num + r" with PCA-8, " + num + r" with PLS-8\.",
+        r": " + num + r" dropped, " + num + r" with PCA-30, " + num + r" with PCA-8, " + num + r" with PLS-8, \*\*" + num + r" with PCA-30 \+ OOF\*\*\.",
         [f"{mean[n][s]:.4f}" for s in SETUPS],
     )
 
 beat = {s: sum(int((piv[n][s] < piv[n]["baseline"]).sum()) for n in ORDER) for s in SETUPS[1:]}
+wins_oof = {n: int((piv[n][OOF] < piv[n]["pca30"]).sum()) for n in ORDER}
+check_sentence(
+    "PCA-30 + OOF vs PCA-30 wins per dataset",
+    r"PCA-30 \+ OOF beats PCA-30 on (\d+) of 6 splits on Product Sentiment, (\d+) of 6 on Book Price and (\d+) of 6 on CBIS-DDSM, (\d+) of 18 in total",
+    [str(wins_oof[n]) for n in ORDER] + [str(sum(wins_oof.values()))],
+)
 if len(set(beat.values())) == 1:
     check_sentence("beats drop, all setups", r"each beat dropping the columns on (\d+) of 18 paired splits", [str(beat["pca30"])])
 else:
@@ -154,7 +161,7 @@ for n in ORDER:
     check_line(
         f"results table {n}",
         f"| {NAMES[n]} | {METRIC[n]} | ",
-        r"\| " + r" \| ".join([num + r" \+/- " + num] * 1 + [r"\*\*" + num + r"\*\* \+/- " + num] + [num + r" \+/- " + num] * 2) + r" \|$",
+        r"\| " + r" \| ".join([num + r" \+/- " + num] * 4 + [r"\*\*" + num + r"\*\* \+/- " + num]) + r" \|$",
         exp,
         contains="+/-",
     )
@@ -166,7 +173,7 @@ for n in ORDER:
         f"| {NAMES[n]} | {nfeat[(n, 'baseline')]} / ",
         r"\| (\d+ / \d+ / \d+ / \d+) \| " + pct + r" \| " + pct + r" \| " + pct + r" \| (\d)/6 splits \|$",
         [
-            " / ".join(str(nfeat[(n, s)]) for s in SETUPS),
+            " / ".join(str(nfeat[(n, s)]) for s in SETUPS[:4]),
             f"{rel(n, 'pca30', 'baseline'):+.1f}%",
             f"{rel(n, 'pls8', 'baseline'):+.1f}%",
             f"{rel(n, 'pls8', 'pca8'):+.1f}%",
@@ -184,6 +191,29 @@ check_sentence(
     [f"{rel(n, 'pls8', 'pca30'):+.1f}%" for n in ORDER],
 )
 
+# Add-on table
+for n in ORDER:
+    d = piv[n][OOF] - piv[n]["pca30"]
+    check_line(
+        f"add-on table {n}",
+        f"| {NAMES[n]} | {nfeat[(n, 'pca30')]} / {nfeat[(n, OOF)]} | ",
+        r"\| (\d+ / \d+) \| " + pct + r" \| ([+-]?\d+\.\d+) \+/- (\d+\.\d+) \| (\d)/6 splits \|$",
+        [
+            f"{nfeat[(n, 'pca30')]} / {nfeat[(n, OOF)]}",
+            f"{rel(n, OOF, 'pca30'):+.1f}%",
+            f"{d.mean():+.4f}",
+            f"{d.std(ddof=1):.4f}",
+            str(int((d < 0).sum())),
+        ],
+        section="## Add-on: PCA-30 plus supervised out-of-fold features",
+    )
+check_sentence(
+    "add-on headline margins",
+    r"lowers the mean error slightly on all three datasets, by " + upct + r" to " + upct + r", and wins (\d+) of 18 splits",
+    [f"{min(abs(rel(n, OOF, 'pca30')) for n in ORDER):.1f}%", f"{max(abs(rel(n, OOF, 'pca30')) for n in ORDER):.1f}%",
+     str(sum(wins_oof.values()))],
+)
+
 # Published results
 import multabench as mb  # noqa: E402
 
@@ -191,6 +221,7 @@ pub = mb.load_published_results()
 pub.columns = [str(c) for c in pub.columns]
 ids = {"product_sentiment": "MUL_TEXT_PRODUCT_SENTIMENT", "book_price": "REG_TEXT_BOOK_PRICE", "cbis_ddsm": "MUL_IMAGE_CBIS_DDSM"}
 pubmean, lighttar_better, worst_rel = {}, 0, 0.0
+lighttar_vs_oof, oof_lower_than_lt = {}, 0
 lighttar_losses = []
 for n in ORDER:
     pubmean[n] = {}
@@ -206,11 +237,14 @@ for n in ORDER:
                     lighttar_better += 1
                 else:
                     lighttar_losses.append(f"{NAMES[n]} fold {f}")
+            oof = piv[n][OOF]
+            lighttar_vs_oof[n] = int(sum(v < oof.loc[f] for f, v in zip(t.fold.astype(int), t.test_error)))
+            oof_lower_than_lt += int(sum(oof.loc[f] < v for f, v in zip(t.fold.astype(int), t.test_error)))
     check_line(
         f"published table {n}",
         f"| {NAMES[n]} | {METRIC[n]} | ",
-        r"^\| [^|]+ \| [^|]+ \| " + num + r" \| " + num + r" \| " + num + r" \|$",
-        [f"{mean[n]['pca30']:.4f}", f"{pubmean[n]['TabPFN-4 (Frozen-S)']:.4f}", f"{pubmean[n]['TabPFN-4 (LightTAR)']:.4f}"],
+        r"^\| [^|]+ \| [^|]+ \| " + num + r" \| " + num + r" \| " + num + r" \| " + num + r" \|$",
+        [f"{mean[n]['pca30']:.4f}", f"{mean[n][OOF]:.4f}", f"{pubmean[n]['TabPFN-4 (Frozen-S)']:.4f}", f"{pubmean[n]['TabPFN-4 (LightTAR)']:.4f}"],
         section="## Published MulTaBench results",
     )
 check_sentence("Frozen-S agreement", r"matches the published Frozen-S means within " + upct, ["0.5%" if worst_rel < 0.5 else f"{worst_rel:.3f}%"])
@@ -225,6 +259,17 @@ if len(lighttar_losses) == 1:
     check_sentence("LightTAR exception", r"The one exception is ([^.]+)\.", [lighttar_losses[0]])
 else:
     problems.append(f"LightTAR is not lower on {lighttar_losses}")
+
+lt_oof_total = sum(lighttar_vs_oof.values())
+if lt_oof_total == 18:
+    check_sentence("LightTAR vs PCA-30 + OOF splits", r"Published TabPFN-4 LightTAR also has a lower error than our PCA-30 \+ OOF on (\d+) of 18 splits", ["18"])
+else:
+    problems.append(f"LightTAR vs PCA-30 + OOF: LightTAR lower on {lt_oof_total} of 18, PCA-30 + OOF lower on {oof_lower_than_lt}; README sentence assumes 18")
+check_sentence(
+    "PCA-30 + OOF vs LightTAR relative",
+    r"PCA-30 \+ OOF is " + upct + r" above published LightTAR on Product Sentiment, " + upct + r" on Book Price and " + upct + r" on CBIS-DDSM",
+    [f"{100 * (mean[n][OOF] - pubmean[n]['TabPFN-4 (LightTAR)']) / pubmean[n]['TabPFN-4 (LightTAR)']:.1f}%" for n in ORDER],
+)
 
 # Ablation
 check_sentence(
@@ -260,7 +305,7 @@ usage = pd.read_json(os.path.join(RES, "usage_log.jsonl"), lines=True)
 ends = usage[usage.event == "end"].reset_index(drop=True)
 starts = usage[usage.event == "start"].drop_duplicates("used").reset_index(drop=True)
 cred = []
-for i, label in enumerate(["First run", "PCA-8 ablation"]):
+for i, label in enumerate(["First run", "PCA-8 ablation", "PCA-30 + OOF add-on"]):
     u0, r0 = int(starts.used[i]), int(starts.remaining[i])
     u1, r1 = int(ends.used[i]), int(ends.remaining[i])
     calls = int(ends.runs_done[i])
@@ -280,6 +325,11 @@ for n in ORDER:
           f"PLS-8 retains {retain(n, 'pls8'):.1f}%, PCA-8 retains {retain(n, 'pca8'):.1f}%")
 print(f"pls8 beats pca30 on {wins30}/18 splits; pls8 beats pca8 on {wins8}/18 splits")
 print(f"published LightTAR lower than our PCA-30 on {lighttar_better}/18 splits; other splits: {lighttar_losses or 'none'}")
+print(f"published LightTAR lower than our PCA-30 + OOF on {lt_oof_total}/18 splits; PCA-30 + OOF lower on {oof_lower_than_lt}/18")
+print("pca30+oof beats pca30:", {n: wins_oof[n] for n in ORDER}, "total", sum(wins_oof.values()))
+for n in ORDER:
+    print(n, "pca30+oof", round(mean[n][OOF], 4), f"vs pca30 {rel(n, OOF, 'pca30'):+.2f}%",
+          f"vs LightTAR {100 * (mean[n][OOF] - pubmean[n]['TabPFN-4 (LightTAR)']) / pubmean[n]['TabPFN-4 (LightTAR)']:+.2f}%")
 print(f"largest relative gap between our PCA-30 and published Frozen-S: {worst_rel:.3f}%")
 print(f"README numbers checked: {checked}")
 if problems:
